@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Temporary / build files
+.pytest_cache/
+*.tmp
+
+# System files
+.DS_Store
+Thumbs.db
