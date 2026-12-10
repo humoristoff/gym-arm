@@ -58,6 +58,15 @@ class ReportsFrame(ctk.CTkFrame):
         )
         self.btn_export_csv.pack(side="right")
 
+    def apply_role(self, perms):
+        """Ограничивает доступ к сводному финансовому отчёту по роли пользователя."""
+        allowed = perms.get("reports", ("operational", "summary", "problem"))
+        self.btn_rep_op.configure(state="normal" if "operational" in allowed else "disabled")
+        self.btn_rep_sum.configure(state="normal" if "summary" in allowed else "disabled")
+        self.btn_rep_prob.configure(state="normal" if "problem" in allowed else "disabled")
+        if self.current_report_type not in allowed and allowed:
+            self._switch_report(allowed[0])
+
     def _create_filter_bar(self):
         self.fbar = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=8)
         self.fbar.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 10))
@@ -255,7 +264,7 @@ class ReportsFrame(ctk.CTkFrame):
                 ("min_amount", "Мин. платёж (BYN)", 130),
                 ("max_amount", "Макс. платёж (BYN)", 130)
             ]
-        else: # По тренерам
+        else:
             sql = """
                 SELECT 
                     t.full_name AS group_col,
@@ -373,7 +382,7 @@ class ReportsFrame(ctk.CTkFrame):
                 text=f"ПРОБЛЕМНЫЙ ОТЧЁТ: Найдено {len(records)} спящих клиентов (абонемент оплачен, но ни одного визита за последние 30 дней)."
             )
 
-        else: # Шкафчики
+        else:
             sql = """
                 SELECT 
                     id, locker_number,

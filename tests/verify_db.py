@@ -20,7 +20,6 @@ def test_db():
     
     conn.commit()
     
-    # Check tables and row counts
     tables = [
         "clients", "membership_types", "client_memberships", 
         "trainers", "lockers", "visits", "training_sessions", "payments"
@@ -38,7 +37,6 @@ def test_db():
     cursor.execute("SELECT COUNT(*) FROM v_client_active_memberships")
     print(f"v_client_active_memberships: {cursor.fetchone()[0]} active memberships")
     
-    # Check FK enforcement
     print("\n--- FK Enforcement Test ---")
     try:
         cursor.execute("INSERT INTO visits (client_membership_id, entry_time) VALUES (99999, '2024-10-25 12:00:00')")

@@ -44,11 +44,15 @@ class TrainingsFrame(ctk.CTkFrame):
         )
         self.btn_delete.pack(side="left")
 
+    def apply_role(self, perms):
+        """Ограничивает удаление отменённых тренировок в соответствии с правами роли."""
+        state = "normal" if perms.get("can_delete_training", True) else "disabled"
+        self.btn_delete.configure(state=state)
+
     def _create_filter_bar(self):
         fbar = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=8)
         fbar.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 10))
 
-        # Поиск по клиенту/тренеру
         lbl_search = ctk.CTkLabel(fbar, text="Поиск:")
         lbl_search.pack(side="left", padx=(15, 5), pady=10)
 
@@ -56,7 +60,6 @@ class TrainingsFrame(ctk.CTkFrame):
         self.entry_search.pack(side="left", padx=(0, 15), pady=10)
         self.entry_search.bind("<KeyRelease>", lambda _: self.refresh_data())
 
-        # Фильтр по статусу
         lbl_status = ctk.CTkLabel(fbar, text="Статус:")
         lbl_status.pack(side="left", padx=(5, 5), pady=10)
 
@@ -67,7 +70,6 @@ class TrainingsFrame(ctk.CTkFrame):
         self.cb_status.set("Все статусы")
         self.cb_status.pack(side="left", padx=(0, 15), pady=10)
 
-        # Фильтр по тренеру
         lbl_tr = ctk.CTkLabel(fbar, text="Тренер:")
         lbl_tr.pack(side="left", padx=(5, 5), pady=10)
 
@@ -75,7 +77,6 @@ class TrainingsFrame(ctk.CTkFrame):
         self.cb_trainer.pack(side="left", padx=(0, 15), pady=10)
         self._load_trainers_filter()
 
-        # Кнопка сброса
         btn_reset = ctk.CTkButton(
             fbar, text="Сброс", width=80, fg_color="#444444", hover_color="#555555",
             command=self._reset_filters
@@ -284,17 +285,14 @@ class BookTrainingDialog(ctk.CTkToplevel):
         pad_x = 25
         ctk.CTkLabel(self, text="Запись клиента к тренеру", font=ctk.CTkFont(size=16, weight="bold")).pack(pady=(15, 10))
 
-        # Клиент
         ctk.CTkLabel(self, text="Клиент *:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.cb_client = ctk.CTkComboBox(self, width=460)
         self.cb_client.pack(padx=pad_x, pady=(0, 10))
 
-        # Тренер
         ctk.CTkLabel(self, text="Тренер *:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.cb_trainer = ctk.CTkComboBox(self, width=460)
         self.cb_trainer.pack(padx=pad_x, pady=(0, 10))
 
-        # Дата и время
         time_frame = ctk.CTkFrame(self, fg_color="transparent")
         time_frame.pack(fill="x", padx=pad_x, pady=(5, 10))
         time_frame.grid_columnconfigure((0, 1), weight=1)
@@ -309,18 +307,15 @@ class BookTrainingDialog(ctk.CTkToplevel):
         self.cb_time.set("18:00")
         self.cb_time.grid(row=1, column=1, sticky="w")
 
-        # Стоимость в BYN
         ctk.CTkLabel(self, text="Стоимость занятия (BYN) *:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.entry_price = ctk.CTkEntry(self, width=460)
         self.entry_price.insert(0, "45")
         self.entry_price.pack(padx=pad_x, pady=(0, 10))
 
-        # Заметки
         ctk.CTkLabel(self, text="Тема тренировки / Примечания:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.entry_notes = ctk.CTkEntry(self, width=460, placeholder_text="Спина и плечи, разминка...")
         self.entry_notes.pack(padx=pad_x, pady=(0, 15))
 
-        # Кнопки
         btn_frame = ctk.CTkFrame(self, fg_color="transparent")
         btn_frame.pack(fill="x", padx=pad_x, pady=(10, 15))
 

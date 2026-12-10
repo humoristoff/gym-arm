@@ -11,20 +11,25 @@ def test_gui():
     db = DBManager()
     app = MainApp(db)
     
-    # Run one update cycle
     app.update()
     
-    # Switch between all tabs to verify each frame's loading and SQL
     for tab_id in ["visits", "clients", "memberships", "trainings", "reports"]:
         print(f"Switching to tab: {tab_id}...")
         app.select_tab(tab_id)
         app.update()
         
-    # Test switching reports inside reports_frame
     rep_frame = app.frames["reports"]
     for rep in ["operational", "summary", "problem"]:
         print(f"Switching report type to: {rep}...")
         rep_frame._switch_report(rep)
+        app.update()
+
+    for test_user in [
+        {"id": 2, "username": "admin", "full_name": "Белова Анна Сергеевна", "role": "admin", "trainer_id": None},
+        {"id": 3, "username": "trainer", "full_name": "Ковалёв Сергей Викторович", "role": "trainer", "trainer_id": 1},
+    ]:
+        print(f"Applying role: {test_user['role']}...")
+        app.apply_user_role(test_user)
         app.update()
 
     print("Closing app...")

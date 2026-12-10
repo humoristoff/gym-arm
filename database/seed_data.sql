@@ -1,4 +1,3 @@
--- Тестовое наполнение базы данных тренажёрного зала (Беларусь / BYN)
 PRAGMA foreign_keys = ON;
 
 INSERT INTO clients (full_name, phone, email, birth_date, registration_date, is_active, notes) VALUES ('Иванов Алексей Сергеевич', '+375291112233', 'ivanov@mail.ru', '1992-05-14', '2026-07-18', 1, 'Постоянный клиент');
@@ -223,3 +222,8 @@ INSERT INTO training_sessions (client_id, trainer_id, session_date, session_time
 INSERT INTO training_sessions (client_id, trainer_id, session_date, session_time, price, status, notes) VALUES (3, 3, '2026-11-21', '19:00', 50.0, 'planned', 'Кроссфит WOD');
 INSERT INTO training_sessions (client_id, trainer_id, session_date, session_time, price, status, notes) VALUES (5, 5, '2026-11-22', '12:00', 55.0, 'planned', 'Тяжёлый силовой блок');
 INSERT INTO training_sessions (client_id, trainer_id, session_date, session_time, price, status, notes) VALUES (8, 4, '2026-11-23', '17:30', 40.0, 'planned', 'Фитнес-тренинг');
+
+INSERT INTO users (username, full_name, role, password_hash, trainer_id, is_active) VALUES
+('director', 'Соколов Игорь Андреевич', 'director', 'pbkdf2_sha256$100000$827b5553b4180d4813f4c103799431c1$5e70dbc8aa667362444a65b215048f00766d0f605b0cdb3a8fb84c63e903c268', NULL, 1),
+('admin', 'Белова Анна Сергеевна', 'admin', 'pbkdf2_sha256$100000$fef74864e2a91b2b45c4a63cae5ea012$7c2df8b85cb03c31700b6f827cc525350ce051ac82d3221c12d99859f3dec13a', NULL, 1),
+('trainer', 'Ковалёв Сергей Викторович', 'trainer', 'pbkdf2_sha256$100000$baacb02e95476ba783cbaadc83ea8248$002b2726f04759d07d849a557a8fb6f4be0f814bcef8d1b1f5e58246437a80af', 1, 1);

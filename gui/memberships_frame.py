@@ -38,11 +38,17 @@ class MembershipsFrame(ctk.CTkFrame):
         )
         self.btn_unfreeze.pack(side="left")
 
+    def apply_role(self, perms):
+        """Ограничивает продажу и заморозку абонементов согласно правам роли."""
+        state = "normal" if perms.get("can_sell_membership", True) else "disabled"
+        self.btn_sell.configure(state=state)
+        self.btn_freeze.configure(state=state)
+        self.btn_unfreeze.configure(state=state)
+
     def _create_filter_bar(self):
         fbar = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=8)
         fbar.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 10))
 
-        # Поиск по клиенту
         lbl_search = ctk.CTkLabel(fbar, text="Клиент:")
         lbl_search.pack(side="left", padx=(15, 5), pady=10)
 
@@ -50,7 +56,6 @@ class MembershipsFrame(ctk.CTkFrame):
         self.entry_search.pack(side="left", padx=(0, 15), pady=10)
         self.entry_search.bind("<KeyRelease>", lambda _: self.refresh_data())
 
-        # Фильтр по статусу
         lbl_status = ctk.CTkLabel(fbar, text="Статус:")
         lbl_status.pack(side="left", padx=(5, 5), pady=10)
 
@@ -61,7 +66,6 @@ class MembershipsFrame(ctk.CTkFrame):
         self.cb_status.set("Активные (active)")
         self.cb_status.pack(side="left", padx=(0, 15), pady=10)
 
-        # Фильтр по тарифу
         lbl_tariff = ctk.CTkLabel(fbar, text="Тариф:")
         lbl_tariff.pack(side="left", padx=(5, 5), pady=10)
 
@@ -71,7 +75,6 @@ class MembershipsFrame(ctk.CTkFrame):
         self.cb_tariff.pack(side="left", padx=(0, 15), pady=10)
         self._load_tariffs_filter()
 
-        # Кнопка сброса
         btn_reset = ctk.CTkButton(
             fbar, text="Сброс", width=80, fg_color="#444444", hover_color="#555555",
             command=self._reset_filters
@@ -243,36 +246,30 @@ class SellMembershipDialog(ctk.CTkToplevel):
         lbl_title = ctk.CTkLabel(self, text="Оформление нового абонемента", font=ctk.CTkFont(size=16, weight="bold"))
         lbl_title.pack(pady=(15, 10))
 
-        # Выбор клиента
         ctk.CTkLabel(self, text="Клиент *:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.cb_client = ctk.CTkComboBox(self, width=480)
         self.cb_client.pack(padx=pad_x, pady=(0, 10))
 
-        # Выбор тарифа
         ctk.CTkLabel(self, text="Тарифный план *:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.cb_tariff = ctk.CTkComboBox(self, width=480, command=self._on_tariff_selected)
         self.cb_tariff.pack(padx=pad_x, pady=(0, 10))
 
-        # Информация о тарифе
         self.lbl_tariff_info = ctk.CTkLabel(
             self, text="Срок действия: - | Лимит: - | Стоимость: -",
             font=ctk.CTkFont(size=12, weight="bold"), text_color="#3b8ed0", anchor="w"
         )
         self.lbl_tariff_info.pack(fill="x", padx=pad_x, pady=(0, 10))
 
-        # Дата начала
         ctk.CTkLabel(self, text="Дата начала действия (ГГГГ-ММ-ДД):", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.entry_start = ctk.CTkEntry(self, width=480)
         self.entry_start.insert(0, datetime.now().strftime("%Y-%m-%d"))
         self.entry_start.pack(padx=pad_x, pady=(0, 10))
 
-        # Способ оплаты
         ctk.CTkLabel(self, text="Способ оплаты *:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.cb_payment = ctk.CTkComboBox(self, values=["Банковская карта (card)", "Наличные (cash)", "Онлайн-оплата (online)"], width=480)
         self.cb_payment.set("Банковская карта (card)")
         self.cb_payment.pack(padx=pad_x, pady=(0, 20))
 
-        # Кнопки
         btn_frame = ctk.CTkFrame(self, fg_color="transparent")
         btn_frame.pack(fill="x", padx=pad_x, pady=(10, 15))
 

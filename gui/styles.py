@@ -4,10 +4,8 @@ import customtkinter as ctk
 
 def apply_treeview_style():
     style = ttk.Style()
-    # Использовать тему clam как основу для точной настройки цветов
     style.theme_use("clam")
     
-    # Цветовая палитра под тёмную тему CustomTkinter
     bg_color = "#2b2b2b"
     fg_color = "#ffffff"
     header_bg = "#1f1f1f"

@@ -61,7 +61,6 @@ class VisitsFrame(ctk.CTkFrame):
         )
         self.btn_exit.pack(side="left", padx=(0, 20))
 
-        # Фильтр отображения
         lbl_filter = ctk.CTkLabel(toolbar, text="Режим отображения:")
         lbl_filter.pack(side="left", padx=(10, 5))
 
@@ -71,6 +70,12 @@ class VisitsFrame(ctk.CTkFrame):
         )
         self.view_mode.set("Только в зале сейчас")
         self.view_mode.pack(side="left")
+
+    def apply_role(self, perms):
+        """Ограничивает операции регистрации входа/выхода в соответствии с правами роли."""
+        state = "normal" if perms.get("can_manage_visits", True) else "disabled"
+        self.btn_entry.configure(state=state)
+        self.btn_exit.configure(state=state)
 
     def _create_table(self):
         table_frame = ctk.CTkFrame(self)
@@ -159,7 +164,7 @@ class VisitsFrame(ctk.CTkFrame):
                 ORDER BY v.entry_time DESC
             """
             params = (f"{today_str}%",)
-        else: # Вся история
+        else:
             sql = """
                 SELECT 
                     v.id, c.full_name, c.phone, mt.name AS m_name,
@@ -241,21 +246,18 @@ class EntryDialog(ctk.CTkToplevel):
         lbl_title = ctk.CTkLabel(self, text="Оформление входа в тренажёрный зал", font=ctk.CTkFont(size=16, weight="bold"))
         lbl_title.pack(pady=(20, 15))
 
-        # Выбор клиента
         lbl_c = ctk.CTkLabel(self, text="Выберите клиента (с активным абонементом):", anchor="w")
         lbl_c.pack(fill="x", padx=pad_x, pady=(5, 2))
 
         self.cb_clients = ctk.CTkComboBox(self, width=460, command=self._on_client_selected)
         self.cb_clients.pack(padx=pad_x, pady=(0, 10))
 
-        # Информация об абонементе
         self.lbl_membership_info = ctk.CTkLabel(
             self, text="Информация об абонементе: выберите клиента",
             font=ctk.CTkFont(size=12, slant="italic"), text_color="#aaaaaa", justify="left", anchor="w"
         )
         self.lbl_membership_info.pack(fill="x", padx=pad_x, pady=(0, 15))
 
-        # Зона шкафчика (М / Ж)
         lbl_zone = ctk.CTkLabel(self, text="Зона раздевалки:", anchor="w")
         lbl_zone.pack(fill="x", padx=pad_x, pady=(5, 2))
 
@@ -269,14 +271,12 @@ class EntryDialog(ctk.CTkToplevel):
         rb_female = ctk.CTkRadioButton(zone_frame, text="Женская раздевалка", variable=self.zone_var, value="female", command=self._load_lockers)
         rb_female.pack(side="left")
 
-        # Выбор шкафчика
         lbl_lock = ctk.CTkLabel(self, text="Свободный шкафчик:", anchor="w")
         lbl_lock.pack(fill="x", padx=pad_x, pady=(5, 2))
 
         self.cb_lockers = ctk.CTkComboBox(self, width=460)
         self.cb_lockers.pack(padx=pad_x, pady=(0, 20))
 
-        # Кнопки
         btn_frame = ctk.CTkFrame(self, fg_color="transparent")
         btn_frame.pack(fill="x", padx=pad_x, pady=(10, 20))
 

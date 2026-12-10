@@ -1,8 +1,68 @@
 import sqlite3
 import os
+import hashlib
+import hmac
+import secrets
 from datetime import datetime, timedelta
 
 DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "gym.db"))
+
+ROLE_LABELS = {
+    "director": "Руководитель клуба",
+    "admin": "Администратор зала",
+    "trainer": "Тренер",
+}
+
+ROLE_PERMISSIONS = {
+    "director": {
+        "tabs": ("visits", "clients", "memberships", "trainings", "reports"),
+        "reports": ("operational", "summary", "problem"),
+        "can_manage_visits": True,
+        "can_manage_clients": True,
+        "can_sell_membership": True,
+        "can_delete_training": True,
+        "can_reset_db": True,
+    },
+    "admin": {
+        "tabs": ("visits", "clients", "memberships", "trainings", "reports"),
+        "reports": ("operational", "problem"),
+        "can_manage_visits": True,
+        "can_manage_clients": True,
+        "can_sell_membership": True,
+        "can_delete_training": True,
+        "can_reset_db": False,
+    },
+    "trainer": {
+        "tabs": ("visits", "trainings"),
+        "reports": (),
+        "can_manage_visits": False,
+        "can_manage_clients": False,
+        "can_sell_membership": False,
+        "can_delete_training": False,
+        "can_reset_db": False,
+    },
+}
+
+
+def hash_password(password: str, salt_hex: str | None = None) -> str:
+    """Хеширует пароль алгоритмом PBKDF2-HMAC-SHA256 с 100 000 итераций и случайной солью."""
+    salt = salt_hex or secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), 100_000).hex()
+    return f"pbkdf2_sha256$100000${salt}${dk}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Проверяет соответствие пароля сохранённому PBKDF2-HMAC-SHA256 хешу."""
+    try:
+        alg, iters_str, salt_hex, expected_hex = stored_hash.split("$", 3)
+        if alg != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac(
+            "sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(iters_str)
+        ).hex()
+        return hmac.compare_digest(dk, expected_hex)
+    except Exception:
+        return False
 
 class DBManager:
     def __init__(self, db_path=DB_PATH):
@@ -29,7 +89,6 @@ class DBManager:
         cursor = conn.cursor()
         cursor.execute("PRAGMA foreign_keys = OFF;")
         
-        # Получаем список всех таблиц и представлений и удаляем их
         cursor.execute("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%'")
         objects = cursor.fetchall()
         for name, obj_type in objects:
@@ -66,9 +125,6 @@ class DBManager:
             conn.commit()
             return cursor.lastrowid
 
-    # ========================================================
-    # БИЗНЕС-ОПЕРАЦИИ И ТРАНЗАКЦИИ (Раздел 6.3 методички)
-    # ========================================================
 
     def register_entry_transaction(self, client_membership_id, locker_id):
         """
@@ -86,7 +142,6 @@ class DBManager:
             conn.execute("BEGIN IMMEDIATE TRANSACTION;")
             cursor = conn.cursor()
 
-            # 1. Получаем данные абонемента
             cursor.execute("""
                 SELECT cm.id, cm.client_id, cm.visits_total, cm.visits_left, cm.end_date, cm.status,
                        c.full_name AS client_name
@@ -102,16 +157,13 @@ class DBManager:
             if membership["status"] != "active":
                 raise ValueError(f"Абонемент не активен (текущий статус: {membership['status']}).")
 
-            # Проверка даты окончания
             current_date = datetime.now().strftime("%Y-%m-%d")
             if membership["end_date"] < current_date:
                 raise ValueError(f"Срок действия абонемента истёк ({membership['end_date']}).")
 
-            # Проверка остатка посещений для лимитированных тарифов
             if membership["visits_total"] > 0 and membership["visits_left"] <= 0:
                 raise ValueError("На абонементе исчерпан лимит посещений (остаток: 0).")
 
-            # 2. Проверяем, нет ли уже открытого визита у этого клиента
             cursor.execute("""
                 SELECT v.id FROM visits v
                 JOIN client_memberships cm ON v.client_membership_id = cm.id
@@ -121,7 +173,6 @@ class DBManager:
             if active_visit:
                 raise ValueError("Клиент уже зарегистрирован в зале (предыдущий визит не закрыт).")
 
-            # 3. Проверка и захват шкафчика (если выбран)
             if locker_id:
                 cursor.execute("SELECT id, locker_number, status FROM lockers WHERE id = ?", (locker_id,))
                 locker = cursor.fetchone()
@@ -130,10 +181,8 @@ class DBManager:
                 if locker["status"] != "free":
                     raise ValueError(f"Шкафчик №{locker['locker_number']} уже занят или на обслуживании ({locker['status']}).")
 
-                # Захват шкафчика
                 cursor.execute("UPDATE lockers SET status = 'occupied' WHERE id = ?", (locker_id,))
 
-            # 4. Списание визита
             if membership["visits_total"] > 0:
                 cursor.execute("""
                     UPDATE client_memberships 
@@ -142,7 +191,6 @@ class DBManager:
                     WHERE id = ?
                 """, (client_membership_id,))
 
-            # 5. Регистрация визита
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             cursor.execute("""
                 INSERT INTO visits (client_membership_id, locker_id, entry_time, exit_time)
@@ -186,10 +234,8 @@ class DBManager:
 
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-            # 1. Завершаем визит
             cursor.execute("UPDATE visits SET exit_time = ? WHERE id = ?", (now_str, visit_id))
 
-            # 2. Освобождаем шкафчик
             if visit["locker_id"]:
                 cursor.execute("UPDATE lockers SET status = 'free' WHERE id = ?", (visit["locker_id"],))
 
@@ -215,7 +261,6 @@ class DBManager:
             conn.execute("BEGIN IMMEDIATE TRANSACTION;")
             cursor = conn.cursor()
 
-            # Читаем тариф
             cursor.execute("SELECT * FROM membership_types WHERE id = ? AND is_active = 1", (membership_type_id,))
             mtype = cursor.fetchone()
             if not mtype:
@@ -228,7 +273,6 @@ class DBManager:
             end_dt = start_dt + timedelta(days=mtype["duration_days"])
             end_date = end_dt.strftime("%Y-%m-%d")
 
-            # Создаём абонемент
             cursor.execute("""
                 INSERT INTO client_memberships (
                     client_id, membership_type_id, purchase_date, start_date, end_date,
@@ -241,7 +285,6 @@ class DBManager:
             ))
             membership_id = cursor.lastrowid
 
-            # Фиксируем оплату в кассе
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             cursor.execute("""
                 INSERT INTO payments (client_id, client_membership_id, payment_date, amount, payment_type, purpose)
@@ -272,9 +315,48 @@ class DBManager:
             conn.commit()
             return True, "deleted", "Клиент успешно и полностью удален из базы."
         except sqlite3.IntegrityError:
-            # Запрещено удалять, так как есть связанные записи в истории!
             return False, "restricted", "Невозможно физически удалить клиента: по нему сохранена история абонементов, визитов или платежей.\nПредлагается архивировать клиента (скрыть из активных списков)."
         except Exception as e:
             return False, "error", str(e)
         finally:
             conn.close()
+
+
+    def authenticate_user(self, username: str, password: str):
+        """Проверяет логин и пароль сотрудника с использованием PBKDF2-HMAC-SHA256."""
+        uname = (username or "").strip()
+        if not uname or not password:
+            return None
+        user = self.fetch_one(
+            """SELECT id, username, full_name, role, password_hash, trainer_id, is_active
+               FROM users WHERE username = ?""",
+            (uname,),
+        )
+        if not user or user["is_active"] != 1:
+            return None
+        if not verify_password(password, user["password_hash"]):
+            return None
+        return {
+            "id": user["id"],
+            "username": user["username"],
+            "full_name": user["full_name"],
+            "role": user["role"],
+            "trainer_id": user["trainer_id"],
+        }
+
+    def get_active_users(self):
+        """Возвращает список активных сотрудников без хешей паролей."""
+        return self.fetch_all(
+            """SELECT id, username, full_name, role, trainer_id
+               FROM users WHERE is_active = 1 ORDER BY id ASC"""
+        )
+
+    @staticmethod
+    def get_role_permissions(role: str) -> dict:
+        """Возвращает матрицу прав доступа для указанной роли."""
+        return ROLE_PERMISSIONS.get(role, ROLE_PERMISSIONS["trainer"])
+
+    @staticmethod
+    def has_permission(role: str, key: str) -> bool:
+        """Проверяет наличие заданного разрешения у роли пользователя."""
+        return bool(ROLE_PERMISSIONS.get(role, {}).get(key, False))

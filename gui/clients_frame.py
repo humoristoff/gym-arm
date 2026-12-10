@@ -43,11 +43,17 @@ class ClientsFrame(ctk.CTkFrame):
         )
         self.btn_history.pack(side="left")
 
+    def apply_role(self, perms):
+        """Ограничивает операции добавления, правки и удаления клиентов согласно роли."""
+        state = "normal" if perms.get("can_manage_clients", True) else "disabled"
+        self.btn_add.configure(state=state)
+        self.btn_edit.configure(state=state)
+        self.btn_delete.configure(state=state)
+
     def _create_filter_bar(self):
         fbar = ctk.CTkFrame(self, fg_color="#1e1e1e", corner_radius=8)
         fbar.grid(row=1, column=0, sticky="ew", padx=15, pady=(0, 10))
 
-        # Поиск по 2 признакам (ФИО и телефон)
         lbl_search = ctk.CTkLabel(fbar, text="Поиск (ФИО / Телефон):")
         lbl_search.pack(side="left", padx=(15, 5), pady=10)
 
@@ -55,7 +61,6 @@ class ClientsFrame(ctk.CTkFrame):
         self.entry_search.pack(side="left", padx=(0, 15), pady=10)
         self.entry_search.bind("<KeyRelease>", lambda _: self.refresh_data())
 
-        # Фильтр 1: Статус активности
         lbl_status = ctk.CTkLabel(fbar, text="Статус:")
         lbl_status.pack(side="left", padx=(5, 5), pady=10)
 
@@ -66,7 +71,6 @@ class ClientsFrame(ctk.CTkFrame):
         self.cb_status.set("Активные")
         self.cb_status.pack(side="left", padx=(0, 15), pady=10)
 
-        # Фильтр 2: Сортировка
         lbl_sort = ctk.CTkLabel(fbar, text="Сортировка:")
         lbl_sort.pack(side="left", padx=(5, 5), pady=10)
 
@@ -77,7 +81,6 @@ class ClientsFrame(ctk.CTkFrame):
         self.cb_sort.set("Сначала новые")
         self.cb_sort.pack(side="left", padx=(0, 15), pady=10)
 
-        # Кнопка сброса
         self.btn_reset = ctk.CTkButton(
             fbar, text="Сброс", width=80, fg_color="#444444", hover_color="#555555",
             command=self._reset_filters
@@ -246,32 +249,26 @@ class ClientEditDialog(ctk.CTkToplevel):
         lbl_title = ctk.CTkLabel(self, text=title_text, font=ctk.CTkFont(size=16, weight="bold"))
         lbl_title.pack(pady=(15, 10))
 
-        # ФИО
         ctk.CTkLabel(self, text="ФИО клиента *:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.entry_name = ctk.CTkEntry(self, placeholder_text="Иванов Иван Иванович")
         self.entry_name.pack(fill="x", padx=pad_x, pady=(0, 5))
 
-        # Телефон (Беларусь)
         ctk.CTkLabel(self, text="Номер телефона * (+375...):", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.entry_phone = ctk.CTkEntry(self, placeholder_text="+375291234567")
         self.entry_phone.pack(fill="x", padx=pad_x, pady=(0, 5))
 
-        # Email
         ctk.CTkLabel(self, text="Email:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.entry_email = ctk.CTkEntry(self, placeholder_text="example@mail.ru")
         self.entry_email.pack(fill="x", padx=pad_x, pady=(0, 5))
 
-        # Дата рождения
         ctk.CTkLabel(self, text="Дата рождения (ГГГГ-ММ-ДД):", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.entry_birth = ctk.CTkEntry(self, placeholder_text="1995-05-20")
         self.entry_birth.pack(fill="x", padx=pad_x, pady=(0, 5))
 
-        # Заметки
         ctk.CTkLabel(self, text="Заметки / Особенности:", anchor="w").pack(fill="x", padx=pad_x, pady=(5, 2))
         self.entry_notes = ctk.CTkEntry(self, placeholder_text="Предпочтения, ограничения по здоровью...")
         self.entry_notes.pack(fill="x", padx=pad_x, pady=(0, 15))
 
-        # Кнопки
         btn_frame = ctk.CTkFrame(self, fg_color="transparent")
         btn_frame.pack(fill="x", padx=pad_x, pady=(10, 15))
 
@@ -319,14 +316,14 @@ class ClientEditDialog(ctk.CTkToplevel):
             return
 
         try:
-            if self.client_data: # UPDATE
+            if self.client_data:
                 self.db.execute_non_query("""
                     UPDATE clients 
                     SET full_name = ?, phone = ?, email = ?, birth_date = ?, notes = ?
                     WHERE id = ?
                 """, (name, phone, email, birth, notes, self.client_data["id"]))
                 messagebox.showinfo("Успех", "Данные клиента успешно обновлены.")
-            else: # INSERT
+            else:
                 self.db.execute_non_query("""
                     INSERT INTO clients (full_name, phone, email, birth_date, notes)
                     VALUES (?, ?, ?, ?, ?)

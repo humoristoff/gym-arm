@@ -1,5 +1,5 @@
 """
-Комплексный набор из 15 обязательных тестовых случаев (Раздел 10 методички)
+Комплексный набор из 17 тестовых случаев (Раздел 10 и п. 6.4 методички)
 Настройки: номера Республики Беларусь (+375) и валюта BYN.
 """
 import sys
@@ -13,7 +13,7 @@ from database.db_manager import DBManager
 
 def run_all_tests():
     print("=" * 70)
-    print("ЗАПУСК ПРОВЕРКИ 15 ОБЯЗАТЕЛЬНЫХ ТЕСТОВЫХ СЛУЧАЕВ (Раздел 10 методички)")
+    print("ЗАПУСК ПРОВЕРКИ 17 ТЕСТОВЫХ СЛУЧАЕВ (Раздел 10 и п. 6.4 методички)")
     print("=" * 70)
 
     db = DBManager()
@@ -33,13 +33,12 @@ def run_all_tests():
             "status": "Пройден" if passed else "Провален"
         })
 
-    # ТЕСТ 1: Полный сквозной рабочий процесс (п. 10.1)
     try:
         c_id = db.execute_non_query(
             "INSERT INTO clients (full_name, phone, registration_date, is_active) VALUES (?, ?, date('now'), 1)",
             ("Тестовый Сквозной Клиент", "+375290001122")
         )
-        sell_ok, sell_msg = db.sell_membership_transaction(c_id, 3, "card") # Тариф "Стандарт 12 занятий" (110 BYN)
+        sell_ok, sell_msg = db.sell_membership_transaction(c_id, 3, "card")
         cm = db.fetch_one("SELECT id, visits_left FROM client_memberships WHERE client_id = ? AND status = 'active'", (c_id,))
         entry_ok, entry_msg = db.register_entry_transaction(cm["id"], 5)
         v = db.fetch_one("SELECT id FROM visits WHERE client_membership_id = ? AND exit_time IS NULL", (cm["id"],))
@@ -55,7 +54,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-01", "ФТ-01..04", "Сквозной бизнес-процесс", "Успех", str(e), False)
 
-    # ТЕСТ 2: Добавление и изменение записи с проверкой сохранения после перезапуска
     try:
         c_new_id = db.execute_non_query(
             "INSERT INTO clients (full_name, phone, notes) VALUES (?, ?, ?)",
@@ -72,7 +70,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-02", "ФТ-01", "Персистентность данных", "Успех", str(e), False)
 
-    # ТЕСТ 3: Пропуск обязательного поля (NOT NULL)
     conn = db.get_connection()
     try:
         conn.execute("INSERT INTO clients (full_name, phone) VALUES (NULL, '+375291110000')")
@@ -84,7 +81,6 @@ def run_all_tests():
     finally:
         conn.close()
 
-    # ТЕСТ 4: Ввод недопустимого отрицательного значения цены (CHECK)
     conn = db.get_connection()
     try:
         conn.execute("INSERT INTO membership_types (name, duration_days, visits_limit, price) VALUES ('Невалидный', 30, 10, -50.0)")
@@ -96,7 +92,6 @@ def run_all_tests():
     finally:
         conn.close()
 
-    # ТЕСТ 5: Дубликат уникального значения (UNIQUE на телефон)
     conn = db.get_connection()
     try:
         conn.execute("INSERT INTO clients (full_name, phone) VALUES ('Дублер', '+375291112233')")
@@ -108,7 +103,6 @@ def run_all_tests():
     finally:
         conn.close()
 
-    # ТЕСТ 6: Запись с несуществующим внешним ключом (FOREIGN KEY)
     conn = db.get_connection()
     try:
         conn.execute("INSERT INTO client_memberships (client_id, membership_type_id, start_date, end_date, visits_total, visits_left, purchase_price) VALUES (99999, 1, '2026-01-01', '2026-02-01', 10, 10, 110.0)")
@@ -120,7 +114,6 @@ def run_all_tests():
     finally:
         conn.close()
 
-    # ТЕСТ 7: Удаление разрешённой записи (отменённая тренировка, Q12)
     try:
         ts_id = db.execute_non_query(
             "INSERT INTO training_sessions (client_id, trainer_id, session_date, session_time, price, status) VALUES (1, 1, '2026-12-01', '12:00', 45.0, 'cancelled')"
@@ -132,7 +125,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-07", "ФТ-05 / Q12", "Удаление разрешённой записи", "Успех", str(e), False)
 
-    # ТЕСТ 8: Запрет физического удаления клиента с историей (ON DELETE RESTRICT)
     try:
         success, action, msg = db.delete_client_safe(client_id=1)
         passed = (success is False and action == "restricted")
@@ -141,7 +133,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-08", "ПР-04", "Запрет удаления клиента с историей", "Отказ", str(e), False)
 
-    # ТЕСТ 9: Поиск и совместная фильтрация клиентов
     try:
         res = db.fetch_all("SELECT id, full_name FROM clients WHERE is_active = 1 AND (full_name LIKE '%Иван%' OR phone LIKE '%Иван%')")
         passed = len(res) >= 1 and all("Иван" in r["full_name"] for r in res)
@@ -150,7 +141,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-09", "ФТ-07", "Поиск и фильтрация", "Успех", str(e), False)
 
-    # ТЕСТ 10: Отсутствие результатов при заведомо неверном поиске
     try:
         res = db.fetch_all("SELECT id FROM clients WHERE full_name LIKE '%НЕСУЩЕСТВУЮЩИЙ_КЛИЕНТ_XYZ%'")
         passed = len(res) == 0
@@ -158,7 +148,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-10", "ФТ-07", "Поиск без результатов", "0 записей", str(e), False)
 
-    # ТЕСТ 11: Оперативный отчёт (текущая загрузка зала)
     try:
         active_in_gym = db.fetch_all("SELECT * FROM v_current_gym_load")
         passed = len(active_in_gym) > 0 and all(r["locker_number"] is not None for r in active_in_gym)
@@ -167,7 +156,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-11", "ФТ-08", "Оперативный отчёт", "Успех", str(e), False)
 
-    # ТЕСТ 12: Сводный отчёт по выручке за период (агрегация и группировка)
     try:
         now_str = datetime.now().strftime("%Y-%m-%d")
         past_str = (datetime.now() - timedelta(days=60)).strftime("%Y-%m-%d")
@@ -184,7 +172,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-12", "ФТ-08", "Сводный отчёт", "Успех", str(e), False)
 
-    # ТЕСТ 13: Проблемный отчёт по поиску «спящих» клиентов (NOT EXISTS, Q09)
     try:
         sleeping = db.fetch_all("""
             SELECT c.id, c.full_name
@@ -203,7 +190,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-13", "ФТ-08 / Q09", "Проблемный отчёт", "Успех", str(e), False)
 
-    # ТЕСТ 14: Атомарность транзакции и полный откат (ROLLBACK) при сбое
     try:
         comp_m = db.fetch_one("SELECT id FROM client_memberships WHERE visits_total > 0 AND visits_left = 0")
         free_locker = db.fetch_one("SELECT id FROM lockers WHERE status = 'free'")
@@ -223,7 +209,6 @@ def run_all_tests():
     except Exception as e:
         log_test("TC-14", "ПР-02 / 6.3", "Откат транзакции", "ROLLBACK", str(e), False)
 
-    # ТЕСТ 15: Восстановление демонстрационного состояния БД (п. 9.3)
     try:
         db.reset_database()
         cnt_visits = db.fetch_one("SELECT COUNT(*) AS cnt FROM visits")["cnt"]
@@ -234,6 +219,44 @@ def run_all_tests():
                  f"Визитов: {cnt_visits}, Клиентов: {cnt_clients}", passed)
     except Exception as e:
         log_test("TC-15", "9.3", "Восстановление БД", "Успех", str(e), False)
+
+    try:
+        from database.db_manager import hash_password
+        seeded = db.get_active_users()
+        hashes_ok = all(
+            r["password_hash"].startswith("pbkdf2_sha256$100000$")
+            for r in db.fetch_all("SELECT password_hash FROM users")
+        )
+        tmp_hash = hash_password("TestPass_Temp99")
+        db.execute_non_query(
+            "INSERT INTO users (username, full_name, role, password_hash, is_active) VALUES (?, ?, ?, ?, 1)",
+            ("test_temp_user", "Тестовый Сотрудник", "admin", tmp_hash),
+        )
+        ok_user = db.authenticate_user("test_temp_user", "TestPass_Temp99")
+        bad_user = db.authenticate_user("test_temp_user", "WrongPass")
+        db.execute_non_query("DELETE FROM users WHERE username = ?", ("test_temp_user",))
+        passed = (len(seeded) >= 3 and hashes_ok and ok_user is not None and ok_user["role"] == "admin" and bad_user is None)
+        log_test("TC-16", "6.4 / 10.1", "Проверка аутентификации и PBKDF2-хеширования паролей",
+                 "3 роли в таблице users с PBKDF2-хешами; верный пароль принят, неверный отклонён",
+                 f"Учётных записей: {len(seeded)}, верный вход: {ok_user is not None}, отказ: {bad_user is None}", passed)
+    except Exception as e:
+        log_test("TC-16", "6.4 / 10.1", "Аутентификация", "Успех", str(e), False)
+
+    try:
+        p_dir = db.get_role_permissions("director")
+        p_adm = db.get_role_permissions("admin")
+        p_trn = db.get_role_permissions("trainer")
+        passed = (
+            "summary" in p_dir["reports"] and p_dir["can_reset_db"] is True
+            and "summary" not in p_adm["reports"] and p_adm["can_sell_membership"] is True and p_adm["can_reset_db"] is False
+            and p_trn["can_manage_clients"] is False and p_trn["can_sell_membership"] is False
+            and p_trn["can_delete_training"] is False and len(p_trn["reports"]) == 0
+        )
+        log_test("TC-17", "10.1", "Проверка матрицы разграничения прав доступа для 3 ролей",
+                 "Руководитель — полный доступ; Администратор — без сводки и сброса БД; Тренер — без кассы и отчётов",
+                 "Матрица прав director/admin/trainer подтверждена", passed)
+    except Exception as e:
+        log_test("TC-17", "10.1", "Права доступа", "Успех", str(e), False)
 
     print("=" * 70)
     passed_count = sum(1 for r in results if r["status"] == "Пройден")

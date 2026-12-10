@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 def generate_seed():
     now = datetime.now()
 
-    # Клиенты с белорусскими номерами (+375 29/33/44/25 ...)
     clients = [
         ("Иванов Алексей Сергеевич", "+375291112233", "ivanov@mail.ru", "1992-05-14", (now - timedelta(days=120)).strftime("%Y-%m-%d"), 1, "Постоянный клиент"),
         ("Смирнова Ольга Владимировна", "+375332223344", "smirnova@gmail.com", "1995-08-22", (now - timedelta(days=110)).strftime("%Y-%m-%d"), 1, "Предпочитает вечерние тренировки"),
@@ -31,7 +30,6 @@ def generate_seed():
         ("Захарова Полина Евгеньевна", "+375332468013", "zaharova.p@gmail.com", "1997-01-29", (now - timedelta(days=60)).strftime("%Y-%m-%d"), 1, "Спящий клиент (нет визитов месяц)")
     ]
 
-    # Справочник тарифов в белорусских рублях (BYN)
     membership_types = [
         ("Разовое посещение", 1, 1, 15.0, 1),
         ("Студенческий 8 занятий", 30, 8, 75.0, 1),
@@ -43,7 +41,6 @@ def generate_seed():
         ("Архивный тариф 2023", 30, 10, 65.0, 0)
     ]
 
-    # Тренеры с белорусскими номерами
     trainers = [
         ("Ковалёв Сергей Викторович", "+375299991122", "Тяжёлая атлетика, силовой тренинг", (now - timedelta(days=400)).strftime("%Y-%m-%d"), 1),
         ("Белова Марина Юрьевна", "+375338882233", "Стретчинг, пилатес, ЛФК", (now - timedelta(days=300)).strftime("%Y-%m-%d"), 1),
@@ -52,7 +49,6 @@ def generate_seed():
         ("Тарасов Евгений Владимирович", "+375295555566", "Бодибилдинг, реабилитация", (now - timedelta(days=100)).strftime("%Y-%m-%d"), 1)
     ]
 
-    # Lockers: 15 male (101-115) and 15 female (201-215)
     lockers = []
     for num in range(101, 116):
         status = 'maintenance' if num == 115 else 'free'
@@ -79,9 +75,7 @@ def generate_seed():
     def rel_date(days):
         return (now + timedelta(days=days)).strftime("%Y-%m-%d")
 
-    # Абонементы со стоимостью в BYN
     memberships_data = [
-        # (client_id, type_id, purchase_date, start_date, end_date, visits_total, visits_left, price BYN, status)
         (1, 3, rel_date(-60), rel_date(-60), rel_date(-30), 12, 0, 110.0, "completed"),
         (1, 3, rel_date(-10), rel_date(-10), rel_date(20), 12, 8, 110.0, "active"),
         (2, 5, rel_date(-45), rel_date(-45), rel_date(-15), 0, 0, 150.0, "completed"),
@@ -125,7 +119,6 @@ def generate_seed():
     male_lockers = list(range(1, 15))
     female_lockers = list(range(16, 30))
 
-    # Past visits
     for day_offset in range(40, 0, -1):
         v_date = now - timedelta(days=day_offset)
         for _ in range(random.choice([1, 2])):
@@ -146,7 +139,6 @@ def generate_seed():
                 f"VALUES ({cm_id}, {l_id}, '{entry_time}', '{exit_time}');"
             )
 
-    # Active visits currently in gym
     active_now = [
         (2, 1, (now - timedelta(minutes=45)).strftime("%Y-%m-%d %H:%M:%S"), 1),
         (4, 16, (now - timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M:%S"), 16),
@@ -160,7 +152,6 @@ def generate_seed():
         )
         sql_statements.append(f"UPDATE lockers SET status = 'occupied' WHERE id = {locker_db_id};")
 
-    # Персональные тренировки в BYN (35 - 55 BYN)
     training_data = [
         (1, 1, rel_date(-20), "10:00", 40.0, "completed", "Базовые упражнения со штангой"),
         (1, 1, rel_date(-13), "10:00", 40.0, "completed", "Жим лежа, разводка"),
