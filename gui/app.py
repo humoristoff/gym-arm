@@ -125,20 +125,22 @@ class MainApp(ctk.CTk):
 
         if require_login:
             self.withdraw()
-            self.update_idletasks()
-            dlg = LoginDialog(self, self.db, initial_username="admin")
-            self.wait_window(dlg)
-            if dlg.result_user is None:
-                self.login_cancelled = True
-                self.destroy()
-                return
-            self.apply_user_role(dlg.result_user)
-            self.deiconify()
-            self.update_idletasks()
-            self.lift()
-            self.attributes("-topmost", True)
-            self.after(150, lambda: self.attributes("-topmost", False))
-            self.focus_force()
+            self.after(50, self._startup_login)
+
+    def _startup_login(self):
+        dlg = LoginDialog(self, self.db, initial_username="admin")
+        self.wait_window(dlg)
+        if dlg.result_user is None:
+            self.login_cancelled = True
+            self.destroy()
+            return
+        self.apply_user_role(dlg.result_user)
+        self.deiconify()
+        self.update_idletasks()
+        self.lift()
+        self.attributes("-topmost", True)
+        self.after(150, lambda: self.attributes("-topmost", False))
+        self.focus_force()
 
     def _create_sidebar(self):
         self.sidebar_frame = ctk.CTkFrame(self, width=240, corner_radius=0)
