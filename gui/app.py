@@ -24,7 +24,8 @@ class LoginDialog(ctk.CTkToplevel):
         self.title("Вход в систему")
         self.geometry("400x300")
         self.resizable(False, False)
-        self.transient(parent)
+        if parent.state() != "withdrawn":
+            self.transient(parent)
         self.grab_set()
 
         users = self.db.get_active_users()
@@ -62,10 +63,18 @@ class LoginDialog(ctk.CTkToplevel):
         ).pack(side="left", padx=8)
         ctk.CTkButton(
             btn_row, text="Отмена", width=110, fg_color="#444444", hover_color="#555555",
-            command=self.destroy
+            command=self._cancel
         ).pack(side="left", padx=8)
 
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
         self.after(50, self.entry_pass.focus_set)
+
+    def _cancel(self):
+        try:
+            self.grab_release()
+        except Exception:
+            pass
+        self.destroy()
 
     def _submit(self):
         uname = self.cb_user.get().strip()
@@ -75,6 +84,10 @@ class LoginDialog(ctk.CTkToplevel):
             self.lbl_err.configure(text="Неверный логин или пароль.")
             return
         self.result_user = user
+        try:
+            self.grab_release()
+        except Exception:
+            pass
         self.destroy()
 
 
@@ -121,6 +134,11 @@ class MainApp(ctk.CTk):
                 return
             self.apply_user_role(dlg.result_user)
             self.deiconify()
+            self.update_idletasks()
+            self.lift()
+            self.attributes("-topmost", True)
+            self.after(150, lambda: self.attributes("-topmost", False))
+            self.focus_force()
 
     def _create_sidebar(self):
         self.sidebar_frame = ctk.CTkFrame(self, width=240, corner_radius=0)
